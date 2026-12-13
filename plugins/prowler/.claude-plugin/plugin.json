@@ -1,0 +1,13 @@
+{
+  "name": "prowler",
+  "description": "Teaches the agent to use the Prowler CLI: run cloud and SaaS posture checks (AWS, Azure, GCP, Kubernetes, M365, GitHub and more) and IaC/image scans through Trivy, scope runs by check, service, severity or compliance framework, read exit code 3 correctly, mute findings with a reasoned mutelist, write OCSF/CSV/HTML/ASFF/SARIF and per-framework compliance reports, override check metadata, and add custom checks. Written against Prowler 5.54.0.",
+  "version": "0.1.0",
+  "author": {
+    "name": "richardlzluo",
+    "url": "https://github.com/richardlzluo"
+  },
+  "homepage": "https://github.com/richardlzluo/grc-engineering-tools/tree/main/plugins/prowler",
+  "repository": "https://github.com/richardlzluo/grc-engineering-tools",
+  "license": "MIT",
+  "keywords": ["prowler", "cspm", "aws", "azure", "gcp", "kubernetes", "github", "compliance", "grc"]
+}
