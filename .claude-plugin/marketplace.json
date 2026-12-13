@@ -59,6 +59,13 @@
       "description": "Checkov: scan Terraform/plan JSON, CloudFormation, Kubernetes, Helm, Kustomize, Dockerfiles and pipelines; exit-code gates that work without an API key, SARIF/JSON/JUnit output, suppressions with reasons, baselines, custom YAML/Python policies with control IDs. Tested with Checkov 3.4.14.",
       "category": "compliance",
       "keywords": ["checkov", "iac", "terraform", "policy-as-code"]
+    },
+    {
+      "name": "prowler",
+      "source": "./plugins/prowler",
+      "description": "Prowler: cloud/SaaS posture and compliance scans (AWS, Azure, GCP, Kubernetes, M365, GitHub, IaC via Trivy), framework-scoped runs, correct exit-code handling, OCSF/CSV/HTML/compliance-CSV evidence, mutelists with reasons, metadata overrides and custom checks. Tested with Prowler 5.54.0.",
+      "category": "compliance",
+      "keywords": ["prowler", "cspm", "cloud-security", "compliance"]
     }
   ]
 }
