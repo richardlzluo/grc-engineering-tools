@@ -16,7 +16,7 @@ A Claude Code plugin marketplace that teaches the coding agent to use GRC engine
 | `checkov` | [Checkov](https://www.checkov.io/) | Infrastructure-as-code and secrets scanning; CI gates, SARIF/JSON evidence, custom policies mapped to controls |
 | `prowler` | [Prowler](https://prowler.com/) | Cloud posture checks with compliance-framework mappings |
 
-Status: `trestle`, `c2pcli`, `opa`, `conftest`, `oscal-cli`, `lula`, `checkov` and `prowler` are available. The other plugins are added to the marketplace as they are built.
+Status: all nine plugins are available: `grc-router` and the eight tool plugins.
 
 ## Install
 
