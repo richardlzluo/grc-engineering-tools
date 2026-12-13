@@ -43,7 +43,7 @@ The agent picks a tool on its own from the task you describe. To choose one your
 
 ## Tutorials
 
-Each tutorial gives a prompt to paste into Claude Code and the commands the agent should run in response. They mirror runs used to test the plugins. Exact output depends on your tool versions. The skills were written against trestle 5.2.1 and c2pcli 2.0.0-rc.1.
+Each tutorial gives a prompt to paste into Claude Code and the commands the agent should run in response. They mirror runs used to test the plugins. Exact output depends on your tool versions. The skills were written against trestle 5.2.1, c2pcli 2.0.0-rc.1, OPA 1.21.4, conftest 0.71.1, oscal-cli 3.2.0, Lula v0.16.0, Checkov 3.4.14 and Prowler 5.54.0. `<skill-dir>` is the folder of the skill that ran the command.
 
 ### 1. Start an OSCAL workspace with NIST SP 800-53 (trestle)
 
@@ -166,7 +166,173 @@ c2pcli tools cd2ap -d component-definitions/k8s-c2p/component-definition.json -n
 
 From here, `c2pcli oscal2policy -a assessment-plan.json …` works as in tutorial 4. When run from a plan, the assessment results' `import-ap` points at that plan, not at a `REPLACE_ME` placeholder.
 
-### 6. Pick the tool yourself
+### 6. Plan compliance checks when you don't know which tool fits (grc-router)
+
+**You need:** the `grc-router` plugin plus the tool plugins it routes to (`npx grc-engineering-tools install --all`), and a repo with Terraform in `infra/`.
+
+> We're preparing for a SOC 2 audit. Our infrastructure is Terraform in this repo and it's deployed to AWS. What should we use to check compliance and to gate pull requests? Don't run any scans against AWS yet, just plan it.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/grc-env.sh .     # tools on PATH, IaC/OSCAL/Rego in the tree, which credentials exist (names only)
+#   reads references/chains.md (exit codes of each tool in a combined CI gate)
+#   hands off to the checkov skill for the PR gate
+```
+
+Check:
+- The agent names the tools and explains each one. Here that was Checkov for the PR gate, conftest for org-specific rules, and Prowler `--compliance soc2_aws` against the live account later. Prowler is left out of the PR gate.
+- It hands off to the chosen tool's skill (`checkov:checkov`) instead of guessing flags.
+- It doesn't scan AWS. Prowler is planned for later, with a read-only role and your confirmation of the account.
+
+The router also catches problems between tools. Asked to *"prove the controls in compliance/ against config/app.ini and fail CI if compliance gets worse"* when `compliance/` holds a trestle 5 component definition, it picks Lula and finds the version problem: `lula tools lint` rejects OSCAL 1.2.1 with `version 1.2.1 is not supported`, while `oscal-cli validate` accepts the file.
+
+### 7. Rego checks on exported evidence, with tests and a CI gate (opa)
+
+**You need:** the `opa` plugin, `opa` on `PATH`, and a JSON export such as `evidence/buckets.json` (a list of S3 buckets with their `encryption`, `public_access_block` and `tags`).
+
+> evidence/buckets.json is an export of our S3 buckets. Write a policy that flags buckets without encryption (SC-28) or with public access allowed (AC-3), with unit tests, run it against the export, and give me the command CI should use so the build fails when there is any violation.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/opa-env.sh .
+#   writes policy/aws/s3.rego (Rego v1, control IDs in # METADATA) and policy/aws/s3_test.rego
+opa fmt -l policy/
+opa check --strict policy/
+opa test policy/ -v
+opa test policy/ --coverage --threshold 100 --format json > /dev/null
+opa eval -d policy/ -i evidence/buckets.json -f pretty 'data.compliance.aws.s3.violation'
+opa eval -d policy/ -i evidence/buckets.json -f pretty --fail-defined 'data.compliance.aws.s3.violation[_]'   # the CI gate
+```
+
+Check:
+- Each violation names the bucket and its control: here `acme-logs` (SC-28, no encryption) and `acme-website` (AC-3, twice).
+- The gate exits 1 on the real export, and the agent shows it exits 0 on a compliant sample.
+- The gate query ends in `[_]`. `--fail-defined 'data…violation'` would fail every build, because an empty set still counts as defined.
+- The evidence stays outside `policy/`. `-d policy/` loads every JSON file under it as data.
+
+### 8. Fail pull requests on your own config rules (conftest)
+
+**You need:** the `conftest` plugin, `conftest` on `PATH`, Terraform in `infra/` and Kubernetes manifests in `k8s/`.
+
+> Add policy checks to this repo so pull requests fail if any S3 bucket in infra/ is missing a data-class tag, or any Kubernetes Deployment in k8s/ doesn't force containers to run as non-root. Map them to NIST controls, add tests, and run them against the current files.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/conftest-env.sh .
+conftest parse infra/main.tf                                   # see the HCL input shape before writing rules
+#   writes policy/terraform/s3_tags.rego (package terraform.aws), policy/k8s/workloads.rego (package k8s), *_test.rego,
+#   and .github/workflows/policy.yml
+conftest fmt --check policy
+conftest verify -p policy --show-builtin-errors                # 18 tests, 18 passed
+conftest test -p policy -n terraform.aws --show-builtin-errors infra/
+conftest test -p policy -n k8s --show-builtin-errors k8s/
+```
+
+Check:
+- Failures carry their controls: `aws_s3_bucket.logs is missing a non-empty "data-class" tag (NIST 800-53 RA-2, CM-8)` and `Deployment web: container "web" does not set runAsNonRoot: true … (NIST 800-53 AC-6, CM-6)`. Both runs exit 1.
+- Every `conftest test` passes `-n`. conftest checks only package `main` by default, and a wrong namespace reports `0 tests` with exit 0.
+- Rules are `deny contains …` sets. A boolean `deny if` is reported as passed.
+- In the test run, the unit tests caught a first draft that passed containers with no `runAsNonRoot` set at all. Ask the agent to show you the test that covers that case.
+
+### 9. Validate OSCAL in CI and resolve a baseline (oscal-cli)
+
+**You need:** the `oscal-cli` plugin, `oscal-cli` (and Java) on `PATH`, and NIST's rev5 catalog and LOW baseline profile JSON copied into `oscal/` from usnistgov/oscal-content.
+
+> Validate the OSCAL profile and catalog in oscal/ the way CI would, with SARIF output, then resolve the low baseline profile into a catalog at oscal/resolved-low-catalog.json and tell me how many controls it has.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/oscal-cli-env.sh oscal      # lists documents and flags import hrefs that are MISSING
+oscal-cli validate oscal/NIST_SP-800-53_rev5_catalog.json -o oscal/catalog.sarif --sarif-include-pass               # exit 0
+oscal-cli validate oscal/NIST_SP-800-53_rev5_LOW-baseline_profile.json -o oscal/profile.sarif --sarif-include-pass  # exit 5
+#   makes a copy of the profile whose import href points at the local catalog
+oscal-cli validate .scratch/low-profile.json -o oscal/profile.sarif --sarif-include-pass                            # exit 0
+oscal-cli resolve-profile --to=json --pretty-print .scratch/low-profile.json oscal/resolved-low-catalog.json
+```
+
+Check:
+- The agent reports exit 5 as "couldn't validate", not as "invalid". NIST's profile imports its catalog through a back-matter resource, and oscal-cli tries only the first link, `../../../../nist.gov/…/xml/…catalog.xml`. That path exists only inside the oscal-content repository.
+- It validates the profile before resolving it, because `resolve-profile` silently drops control IDs that aren't in the catalog.
+- The resolved LOW catalog has 149 controls: 131 base controls and 18 enhancements.
+- It leaves your files alone and offers to fix the href. For CI, set `profile.imports[0].href` to the catalog file.
+
+### 10. Prove a control from a config file and gate CI on regressions (lula)
+
+**You need:**
+- the `lula` plugin and `lula` (Lula 1, v0.16.0) on `PATH`;
+- `config/app.ini`;
+- the 800-53 rev5 catalog from oscal-content **v1.4.0** in `oscal/`. Lula 1 reads OSCAL up to 1.1.3, and newer oscal-content releases are 1.2.x.
+
+> Prove that our app server meets NIST 800-53 SC-8 (transmission confidentiality) using config/app.ini as the evidence, record the result as OSCAL assessment results, and set up the command CI should run so it fails if compliance gets worse. The 800-53 catalog is in oscal/.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/lula-env.sh .
+lula tools uuidgen
+#   writes compliance/validations/server-tls.yaml and database-tls.yaml (file domain, ini parser, OPA with import rego.v1, tests)
+#   and compliance/component.yaml linking both to sc-8 with rel: lula
+cd compliance
+lula dev get-resources -o res.json < validations/server-tls.yaml
+lula dev validate --run-tests < validations/server-tls.yaml
+lula dev validate -e=false --run-tests < validations/database-tls.yaml
+lula tools lint -f component.yaml
+lula validate -f component.yaml -o assessment-results.yaml -t nist-800-53-rev5 --non-interactive --save-resources --run-tests
+lula evaluate -f assessment-results.yaml -t nist-800-53-rev5                 # first run sets the threshold
+```
+
+Check:
+- The agent reports sc-8 as **not-satisfied** even though `lula validate` exited 0. In this run the server listener passed (TLS on, minimum 1.2), but `database.sslmode=disable` failed. It quotes the observation for each.
+- Validation paths are relative to `compliance/` (`../config/app.ini`), because `lula validate` resolves them from the component's directory.
+- The CI gate is `lula evaluate`, which exits 1 when a control goes from satisfied to not-satisfied. The agent tells you to commit `assessment-results.yaml` so the threshold carries over between runs.
+
+### 11. Scan IaC and gate CI on specific checks without an API key (checkov)
+
+**You need:** the `checkov` plugin, `checkov` on `PATH`, and Terraform in `infra/`.
+
+> Scan the infrastructure code in infra/ for security misconfigurations, save a SARIF report under reports/ for GitHub code scanning, and give me the CI command that fails only on unencrypted-storage findings. We don't have a Prisma Cloud API key.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/checkov-env.sh infra
+checkov -d infra --framework terraform --skip-download -o cli -o json -o sarif \
+  --output-file-path console,reports/checkov.json,reports/checkov.sarif --compact
+checkov --list --framework terraform        # finds the encryption-at-rest check IDs
+checkov -d infra --framework terraform --skip-download \
+  --hard-fail-on CKV_AWS_3,CKV_AWS_8,CKV_AWS_16,CKV_AWS_19,… -o cli -o sarif --output-file-path console,reports/checkov.sarif
+```
+
+Check:
+- The agent confirms the scan read something (here 3 resources and 0 parsing errors) before reporting 12 passed and 17 failed. Checkov exits 0 when it finds nothing to scan.
+- The gate lists check IDs, not `--hard-fail-on HIGH`. Without an API key every check has no severity, so a severity gate never fires. The agent tests the gate both ways: exit 0 on the current code, and exit 1 with an unencrypted EBS volume added.
+- It flags the decision left to you: the buckets pass `CKV_AWS_19` (default encryption) but fail `CKV_AWS_145` (KMS).
+
+### 12. Scan Terraform with Prowler, without a cloud account (prowler)
+
+**You need:** the `prowler` plugin, `prowler` and `trivy` on `PATH`, and Terraform in `infra/`.
+
+> Use Prowler on the Terraform in infra/ (there's no cloud account to scan, just the code), save the outputs under reports/, and list the failed findings with their severity.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/prowler-env.sh infra       # checks for trivy; reports credential names only
+mkdir -p reports
+prowler iac --scan-path infra -o reports -F iac --log-level ERROR --log-file reports/iac.log.json
+jq -r '.[] | select(.status_code=="FAIL") | [.severity, .metadata.event_code, …] | @tsv' reports/iac.ocsf.json
+```
+
+Check:
+- Exit code 3 is reported as "ran, found failures" (here 19 failed and 70 passed), not as an error. Codes 1 and 2 mean the scan didn't run.
+- The agent reads the error log (`iac.log.json`, empty here), because Prowler hides errors at its default log level.
+- It explains that the check IDs are Trivy's (`AWS-0086` …) and that `reports/compliance/` is empty, because `prowler iac` doesn't map to compliance frameworks. For framework reports, scan the live account (`prowler aws --compliance …`) after confirming the account and scope, or use Checkov on the code.
+
+### 13. Pick the tool yourself
 
 Typing the skill command makes sure the right tool is used:
 
@@ -174,6 +340,8 @@ Typing the skill command makes sure the right tool is used:
 /trestle:trestle resolve profile nist-low into a catalog with parameter values shown in brackets
 /c2pcli:c2pcli create an assessment plan for nist_800_53 from oscal/component-definition.json
 ```
+
+To get a recommendation without committing to a tool, use the router: `/grc-router:grc-router check our terraform against SOC 2 and produce evidence for the auditor`.
 
 ## License
 
