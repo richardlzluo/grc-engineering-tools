@@ -12,6 +12,13 @@
   },
   "plugins": [
     {
+      "name": "grc-router",
+      "source": "./plugins/grc-router",
+      "description": "Picks the right GRC CLI for a task (trestle, oscal-cli, c2pcli, Lula, OPA, conftest, Checkov, Prowler) and hands off to its skill; covers OSCAL version handoffs, Rego dialects and exit codes when chaining tools.",
+      "category": "compliance",
+      "keywords": ["grc", "router", "oscal", "policy-as-code"]
+    },
+    {
       "name": "trestle",
       "source": "./plugins/trestle",
       "description": "compliance-trestle (OSCAL): workspaces, SSP/profile/catalog/component-definition authoring, tasks, governed docs, signing. Tested with trestle 5.2.1.",
