@@ -1,7 +1,7 @@
 {
   "name": "grc-engineering-tools",
-  "version": "0.2.0",
-  "description": "Installer for the grc-engineering-tools Claude Code plugin marketplace (trestle, c2pcli, opa, conftest, oscal-cli, lula, checkov, prowler).",
+  "version": "0.3.0",
+  "description": "Installer for the grc-engineering-tools Claude Code plugin marketplace (grc-router, trestle, c2pcli, opa, conftest, oscal-cli, lula, checkov, prowler).",
   "type": "module",
   "bin": {
     "grc-engineering-tools": "bin/grc-engineering-tools.js"
