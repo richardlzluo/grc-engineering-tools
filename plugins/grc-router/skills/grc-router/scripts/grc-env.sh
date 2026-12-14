@@ -90,6 +90,15 @@ n=$(count '/Dockerfile[^/]*$|\.dockerfile$'); [ "$n" -gt 0 ] && say "Dockerfiles
 n=$(count '/\.github/workflows/[^/]+\.ya?ml$|/\.gitlab-ci\.yml$|/Jenkinsfile$|azure-pipelines\.ya?ml$')
 [ "$n" -gt 0 ] && say "CI pipeline files: $n"
 
+# Dependency lockfiles and SBOMs (vulnerability scanning: trivy).
+n=$(count '/(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|requirements[^/]*\.txt|poetry\.lock|Pipfile\.lock|uv\.lock|go\.mod|Cargo\.lock|pom\.xml|gradle\.lockfile|Gemfile\.lock|composer\.lock|packages\.lock\.json)$')
+[ "$n" -gt 0 ] && say "dependency lockfiles/manifests: $n"
+sb=0
+for f in $(pick '\.json$' | head -n 500); do
+  grep -qE '"bomFormat"[[:space:]]*:[[:space:]]*"CycloneDX"|"spdxVersion"' "$f" 2>/dev/null && sb=$((sb + 1))
+done
+[ "$sb" -gt 0 ] && say "SBOMs (CycloneDX/SPDX JSON): $sb"
+
 # Rego and policy-tool config.
 n=$(count '\.rego$')
 if [ "$n" -gt 0 ]; then
@@ -101,7 +110,7 @@ if [ "$n" -gt 0 ]; then
   done
   [ "$v0" -gt 0 ] && say "note: $v0 Rego file(s) look like v0 syntax (rule[x] { ... })"
 fi
-for f in $(pick '/(conftest\.(toml|ya?ml|json)|\.manifest|lula-config\.ya?ml|c2p-config\.ya?ml|\.checkov\.ya?ml|mutelist[^/]*\.ya?ml|\.trivyignore)$'); do
+for f in $(pick '/(conftest\.(toml|ya?ml|json)|\.manifest|lula-config\.ya?ml|c2p-config\.ya?ml|\.checkov\.ya?ml|mutelist[^/]*\.ya?ml|\.trivyignore(\.ya?ml)?|trivy\.ya?ml)$'); do
   say "config: $f"
 done
 c2pd="$(has_dir c2p-plugins)"; [ -n "$c2pd" ] && say "c2p plugin dir: $c2pd"

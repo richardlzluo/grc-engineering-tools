@@ -6,7 +6,7 @@
     "url": "https://github.com/richardlzluo"
   },
   "metadata": {
-    "description": "Claude Code plugins that teach the agent to use GRC engineering CLIs correctly: compliance-trestle, c2p, OPA, conftest, oscal-cli, Lula, Checkov and Prowler.",
+    "description": "Claude Code plugins that teach the agent to use GRC engineering CLIs correctly: compliance-trestle, c2p, OPA, conftest, oscal-cli, Lula, Checkov, Prowler and Trivy.",
     "version": "0.1.0",
     "pluginRoot": "./plugins"
   },
@@ -14,7 +14,7 @@
     {
       "name": "grc-router",
       "source": "./plugins/grc-router",
-      "description": "Picks the right GRC CLI for a task (trestle, oscal-cli, c2pcli, Lula, OPA, conftest, Checkov, Prowler) and hands off to its skill; covers OSCAL version handoffs, Rego dialects and exit codes when chaining tools.",
+      "description": "Picks the right GRC CLI for a task (trestle, oscal-cli, c2pcli, Lula, OPA, conftest, Checkov, Prowler, Trivy) and hands off to its skill; covers OSCAL version handoffs, Rego dialects and exit codes when chaining tools.",
       "category": "compliance",
       "keywords": ["grc", "router", "oscal", "policy-as-code"]
     },
@@ -73,6 +73,13 @@
       "description": "Prowler: cloud/SaaS posture and compliance scans (AWS, Azure, GCP, Kubernetes, M365, GitHub, IaC via Trivy), framework-scoped runs, correct exit-code handling, OCSF/CSV/HTML/compliance-CSV evidence, mutelists with reasons, metadata overrides and custom checks. Tested with Prowler 5.54.0.",
       "category": "compliance",
       "keywords": ["prowler", "cspm", "cloud-security", "compliance"]
+    },
+    {
+      "name": "trivy",
+      "source": "./plugins/trivy",
+      "description": "Trivy: IaC misconfigurations, vulnerabilities and secrets in projects, images and SBOMs; compliance reports from built-in (CIS, NSA, PSS) or custom specs mapped to control IDs; exit-code gates, JSON/SARIF/JUnit/CycloneDX evidence, suppressions with reasons (ignore files, VEX), custom Rego checks, reproducible DB/check pinning. Tested with Trivy 0.77.0.",
+      "category": "compliance",
+      "keywords": ["trivy", "iac", "sbom", "vulnerability", "compliance"]
     }
   ]
 }

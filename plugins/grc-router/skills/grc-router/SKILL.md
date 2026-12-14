@@ -1,13 +1,13 @@
 ---
 name: grc-router
-description: Choose the right GRC engineering CLI for a compliance-as-code task, then hand off to that tool's skill. Use it when the task doesn't name a tool, or spans several tools. It chooses between compliance-trestle (OSCAL authoring, SSPs), oscal-cli (OSCAL validation, conversion, profile resolution), c2pcli (OSCAL to Kyverno/OCM policies and back), Lula (automated control evidence as OSCAL assessment results), OPA (Rego on JSON evidence), conftest (Rego on config files), Checkov (built-in IaC scanning) and Prowler (live cloud, Kubernetes and GitHub posture against CIS, SOC 2, NIST and other frameworks). Use whenever a task asks which tool to use, or asks to check infrastructure or a cloud account against a compliance framework, gate CI on compliance, produce audit evidence, or build a pipeline from controls to policies to assessment results.
+description: Choose the right GRC engineering CLI for a compliance-as-code task, then hand off to that tool's skill. Use it when the task doesn't name a tool, or spans several tools. It chooses between compliance-trestle (OSCAL authoring, SSPs), oscal-cli (OSCAL validation, conversion, profile resolution), c2pcli (OSCAL to Kyverno/OCM policies and back), Lula (automated control evidence as OSCAL assessment results), OPA (Rego on JSON evidence), conftest (Rego on config files), Checkov (built-in IaC scanning), Prowler (live cloud, Kubernetes and GitHub posture against CIS, SOC 2, NIST and other frameworks) and Trivy (vulnerabilities and SBOMs for images and dependencies, IaC misconfigurations, and CIS/NSA/PSS or custom control-mapped compliance reports). Use whenever a task asks which tool to use, or asks to check infrastructure, a container image or a cloud account against a compliance framework, gate CI on compliance, produce audit evidence, or build a pipeline from controls to policies to assessment results.
 argument-hint: "[the task, e.g. 'check our terraform against SOC 2 and produce evidence for the auditor']"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/grc-env.sh*)
 ---
 
 # GRC tool router
 
-Written against the tool versions the eight tool plugins target: trestle 5.2.1 (OSCAL 1.2.1), oscal-cli 3.2.0, c2pcli 2.0.0-rc.1, Lula 1 v0.16.0, OPA 1.21.4, conftest 0.71.1, Checkov 3.4.14 and Prowler 5.54.0.
+Written against the tool versions the nine tool plugins target: trestle 5.2.1 (OSCAL 1.2.1), oscal-cli 3.2.0, c2pcli 2.0.0-rc.1, Lula 1 v0.16.0, OPA 1.21.4, conftest 0.71.1, Checkov 3.4.14, Prowler 5.54.0 and Trivy 0.77.0.
 
 If the user typed `/grc-router:grc-router <request>`, treat `$ARGUMENTS` as the task.
 
@@ -19,7 +19,7 @@ This skill only chooses. It doesn't teach any tool's flags. **If the task alread
 bash ${CLAUDE_SKILL_DIR}/scripts/grc-env.sh [dir]
 ```
 
-It lists which CLIs are on PATH and what's in the tree: OSCAL documents by model and `oscal-version`, a trestle workspace, Terraform (HCL and plan JSON), CloudFormation, Kubernetes, Helm, Kustomize, Dockerfiles, CI files, Rego (and whether it looks like v0), each tool's config, Lula validations and links, and c2p inputs. It also reports whether kubeconfig, cloud or GitHub credentials exist, by name only. It never calls an API. Let what's there decide close calls: an existing `.checkov.yaml` or `policy/*.rego` usually means keep using that tool.
+It lists which CLIs are on PATH and what's in the tree: OSCAL documents by model and `oscal-version`, a trestle workspace, Terraform (HCL and plan JSON), CloudFormation, Kubernetes, Helm, Kustomize, Dockerfiles, CI files, dependency lockfiles, SBOMs, Rego (and whether it looks like v0), each tool's config, Lula validations and links, and c2p inputs. It also reports whether kubeconfig, cloud or GitHub credentials exist, by name only. It never calls an API. Let what's there decide close calls: an existing `.checkov.yaml` or `policy/*.rego` usually means keep using that tool.
 
 ## 2. Route by what the task acts on
 
@@ -33,15 +33,19 @@ It lists which CLIs are on PATH and what's in the tree: OSCAL documents by model
 | config files on disk (Terraform HCL, Kubernetes YAML, Dockerfiles, TOML, INI, SBOMs…) | apply **your own** deny/warn rules in Rego | **conftest** |
 | IaC (Terraform/plan JSON, CloudFormation, Kubernetes, Helm, Kustomize, Dockerfiles, pipelines) and secrets | scan with **built-in** checks (`CKV_…`), add custom YAML/Python checks | **checkov** |
 | a live AWS/Azure/GCP account, Kubernetes cluster, M365 tenant or GitHub org | assess posture against CIS, NIST 800-53, SOC 2, ISO 27001, PCI, HIPAA, FedRAMP… | **prowler** |
+| container images, dependency lockfiles, SBOMs | find CVEs, generate or scan an SBOM (CycloneDX/SPDX), apply VEX, gate on severity or end-of-life OS | **trivy** |
+| IaC or images, against CIS Docker/Kubernetes, NSA or Pod Security Standards, or a **custom spec mapping check IDs to your controls** | a compliance report per control | **trivy** |
 
 ## 3. Close calls
 
 - **checkov vs conftest.** Checkov ships the checks; conftest runs only the rules you write. Want "is this Terraform secure / CIS-like"? Use checkov. Want an org rule checkov doesn't have ("every bucket has a `data-class` tag")? Use conftest, or a checkov custom YAML check if checkov is already in the pipeline. Running both in one CI job is normal.
 - **conftest vs opa.** Both run Rego v1. conftest parses files for you (HCL, Dockerfile, INI…) and has deny/warn/exception conventions. opa is for evidence that is already JSON (API exports, scan results), for coverage thresholds, bundles and a policy server.
 - **prowler vs checkov.** Prowler checks what is deployed; checkov checks the code before it deploys. `prowler iac` (via Trivy) ignores `--check`, `--severity`, `--compliance` and mutelists, so use checkov for IaC unless the user wants Prowler output specifically.
+- **checkov vs trivy (IaC).** Both ship built-in IaC checks. Choose checkov when the repo already uses it or needs its CI/pipeline frameworks. Choose trivy when the same job also scans images or dependencies, or when the user wants findings grouped by control: `trivy --compliance @spec.yaml` maps check IDs to controls without an API key, which checkov can't do. Trivy's IDs (`AWS-0080`, `KSV-0017`, `DS-0002`) are the same ones `prowler iac` reports.
+- **trivy vs prowler.** Trivy's AWS CIS specs need live data it no longer collects, so they pass everything on Terraform. Use prowler for a live account, and trivy for code, images and SBOMs.
 - **trestle vs oscal-cli.** Author and transform in trestle; validate with oscal-cli when you need constraint findings, org rules, SARIF or XML. Profile resolution exists in both. Inside a trestle workspace use `trestle author profile-resolve`. Outside one use `oscal-cli resolve-profile`, after validating the profile, because resolution silently drops unknown control IDs.
 - **lula vs c2pcli.** c2pcli *generates enforcement* (Kyverno/OCM policies) and converts the engine's reports. It never touches a cluster. Lula *collects evidence itself* (cluster, files, APIs) and writes the assessment results. Use c2pcli when Kyverno or OCM is the enforcement point, and Lula when you need proof per control without deploying an engine.
-- **Kubernetes has four routes.** Static manifests: checkov or conftest. Live cluster posture against CIS: prowler. Per-control evidence: lula. Admission policies from controls: c2pcli.
+- **Kubernetes has five routes.** Static manifests: checkov, trivy or conftest (trivy for a PSS/NSA report). Live cluster posture against CIS: prowler, or `trivy k8s --compliance k8s-cis-1.23` (it runs a node-collector Job, so confirm first). Per-control evidence: lula. Admission policies from controls: c2pcli. Workload images: trivy.
 - **Any finished OSCAL output** (trestle, lula, c2pcli) can be checked with oscal-cli before it's handed to an auditor.
 
 Tasks that span tools (controls → policies → evidence → assessment results, or a combined CI gate) need the handoffs in `${CLAUDE_SKILL_DIR}/references/chains.md`. Read it before you chain two tools. It covers OSCAL version compatibility, Rego dialects and each tool's exit codes.
@@ -52,7 +56,7 @@ Tasks that span tools (controls → policies → evidence → assessment results
 2. If the skill `<tool>:<tool>` (e.g. `checkov:checkov`) is in your available skills, **invoke it with the Skill tool** and follow it. It carries the probe, flags and failure traps.
 3. If that skill isn't available, tell the user to install the plugin, `npx grc-engineering-tools install <tool>` or `/plugin install <tool>@grc-engineering-tools`. Don't fill the gap from memory. If they want to go on without it, read `<tool> --help` first and say the run wasn't guided by the plugin.
 4. If the CLI itself isn't on PATH, don't install it. The tool's skill names the install command.
-5. Live scans (prowler, lula against a cluster or API, anything with `kubectl`) touch real systems. Confirm the target with the user first.
+5. Live scans (prowler, `trivy k8s`, lula against a cluster or API, anything with `kubectl`) touch real systems. Confirm the target with the user first.
 
 ## 5. Reporting back
 

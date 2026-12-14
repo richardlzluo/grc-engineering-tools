@@ -1,0 +1,13 @@
+{
+  "name": "trivy",
+  "description": "Teaches the agent to use Trivy for compliance work: scan IaC, filesystems, container images and SBOMs for misconfigurations, vulnerabilities and secrets; build compliance reports from built-in (CIS, NSA, PSS) or custom framework specs mapped to control IDs; gate CI on correct exit codes; write JSON/SARIF/JUnit/CycloneDX/SPDX evidence; suppress findings with recorded reasons (ignore files, inline comments, VEX); and write custom Rego checks. Written against Trivy 0.77.0.",
+  "version": "0.1.0",
+  "author": {
+    "name": "richardlzluo",
+    "url": "https://github.com/richardlzluo"
+  },
+  "homepage": "https://github.com/richardlzluo/grc-engineering-tools/tree/main/plugins/trivy",
+  "repository": "https://github.com/richardlzluo/grc-engineering-tools",
+  "license": "MIT",
+  "keywords": ["trivy", "iac", "sbom", "vulnerability", "container", "kubernetes", "compliance", "policy-as-code", "grc"]
+}
