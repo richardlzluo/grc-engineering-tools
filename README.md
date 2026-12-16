@@ -2,7 +2,7 @@
 
 A Claude Code plugin marketplace that teaches the coding agent to use GRC engineering command-line tools correctly. Each tool is its own plugin, so you install only what you need.
 
-## Plugins (stage 1)
+## Plugins
 
 | Plugin | Tool | What it covers |
 |---|---|---|
@@ -334,7 +334,57 @@ Check:
 - The agent reads the error log (`iac.log.json`, empty here), because Prowler hides errors at its default log level.
 - It explains that the check IDs are Trivy's (`AWS-0086` …) and that `reports/compliance/` is empty, because `prowler iac` doesn't map to compliance frameworks. For framework reports, scan the live account (`prowler aws --compliance …`) after confirming the account and scope, or use Checkov on the code.
 
-### 13. Pick the tool yourself
+### 13. Group IaC findings by NIST 800-53 control and gate CI on them (trivy)
+
+**You need:** the `trivy` plugin, `trivy` on `PATH`, and IaC in `infra/` (Terraform, CloudFormation, Kubernetes, Dockerfiles).
+
+> Our auditor wants the findings for the IaC in infra/ grouped by NIST 800-53 Rev. 5 controls. Use this mapping: SC-28 = databases and buckets encrypted at rest, AC-3 = no publicly accessible databases or buckets, CM-7 = no privileged containers and no root user in images, AU-2 = audit logging (we check this manually). Build a reusable compliance report from that, save the outputs under out/, and set it up so CI fails when any mapped control fails.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/trivy-env.sh infra       # DB and checks-bundle versions; trivy.yaml / ignore files that would apply
+trivy version -f json > out/trivy-version.json
+trivy config -q --config "" --include-non-failures -f json -o out/iac.json infra/   # scan once, passes included
+# writes compliance/nist-800-53-iac.yaml: controls → exact check IDs (AWS-0080, KSV-0017, DS-0002 …), AU-2 with checks: null
+trivy convert -q --config "" --compliance @compliance/nist-800-53-iac.yaml --report summary -f json out/iac.json
+jq -e '[.SummaryControls[] | select(.TotalFail > 0)] | length == 0' out/nist-800-53-summary.json   # the gate
+```
+
+Check:
+- The spec uses check IDs exactly as they appear in the results, with no `AVD-` prefix. In Trivy 0.77 an `AVD-AWS-0080` entry matches nothing, so the control shows PASS. The agent proves it: with a mistyped ID planted, its script exits 3 ("mapped check never ran") instead of reporting the unencrypted database as passing.
+- AU-2 is reported as **MANUAL**, not PASS. Trivy's own table prints PASS for a control with no checks.
+- The gate reads `SummaryControls`, not `--exit-code`. With `--compliance`, `--exit-code` also trips on findings outside the spec, so a compliant copy of the code still failed.
+- It records `trivy version -f json` (DB date and checks-bundle digest), because the same Trivy version can give different results on another day.
+- It flags the decisions left to you: Trivy's bucket encryption check requires a customer-managed key, and no check catches MySQL open to `0.0.0.0/0` (`AWS-0107` covers only SSH and RDP).
+
+### 14. Write and test a Kubernetes admission policy with a ticketed exception (kyverno)
+
+**You need:** the `kyverno` plugin, the Kyverno CLI 1.20 (`kyverno`) on `PATH`, and manifests in `k8s/`. For legacy `kyverno.io/v1` ClusterPolicy files, also a 1.19 CLI installed as `kyverno-1.19`.
+
+> Our cluster runs Kyverno 1.20. We need an admission guardrail, mapped to NIST 800-53 CM-7 and AC-6, that no container runs privileged or as root. The monitoring node-agent DaemonSet is an approved exception (ticket SEC-311) but only while it keeps its approved-exception annotation. Write the policy and the exception, test them, check the manifests in k8s/, and set up a CI check; put evidence under out/.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/kyverno-env.sh "$PWD"     # which CLI runs which file; files that would make apply load nothing
+# writes policies/disallow-privileged-or-root.yaml (ValidatingPolicy, annotated NIST-800-53:CM-7,AC-6)
+# and policies/exceptions/sec-311-node-agent.yaml (PolicyException with compensating controls)
+# and tests/<case>/kyverno-test.yaml, written by hand (apiVersion: cli.kyverno.io/v1alpha1, kind: Test)
+KYVERNO_EXPERIMENTAL=1 kyverno oci validate policies/ --strict   # strict preflight: stray files and legacy kinds fail
+kyverno test tests/ --require-tests
+kyverno apply policies/ --resource k8s/ --exceptions-within-policies --warn-no-pass --warn-exit-code 3   # the gate
+kyverno apply policies/ --resource k8s/ --exceptions-within-policies -p --output-format json > out/report.json
+```
+
+Check:
+- The gate checks that policies actually loaded (`Applying 1 policy rule(s)`). `kyverno apply` loads **0 policies and exits 0** for a missing path, for `.` or `./`, and when any non-policy object (a ConfigMap, a test resource) sits in the same file or directory tree. That's why the policies and the manifests live in separate folders.
+- The exception is granted only while its compensating controls hold. Remove the `security.example.com/approved-exception: "SEC-311"` annotation and the DaemonSet fails again. The namespace is checked in `matchConditions`, because an exception's own namespace doesn't limit it in the CLI.
+- The test files are written by hand. `kyverno create test` writes a format `kyverno test` rejects. The agent checks that each expected resource appears as its own row, because a mistyped resource name would apply the expectation to every resource.
+- Against the sample manifests, the gate fails on the `node-agent` DaemonSet until it carries the SEC-311 annotation, and the web Deployment passes.
+- With a legacy `ClusterPolicy` in `policies/`, the agent uses `kyverno-1.19` instead (1.20 exits 1 on it) and warns that a 1.20 cluster wouldn't enforce that policy.
+
+### 15. Pick the tool yourself
 
 Typing the skill command makes sure the right tool is used:
 
