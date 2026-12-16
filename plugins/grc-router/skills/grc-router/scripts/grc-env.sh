@@ -25,7 +25,7 @@ echo "directory: $PWD"
 
 # --- Tools on PATH --------------------------------------------------------
 echo "tools on PATH:"
-for t in trestle oscal-cli c2pcli lula opa conftest checkov prowler trivy; do
+for t in trestle oscal-cli c2pcli lula opa conftest checkov prowler trivy kyverno kyverno-1.19; do
   p="$(command -v "$t" 2>/dev/null || true)"
   printf '  %-10s %s\n' "$t" "${p:-not found}"
 done
@@ -90,6 +90,26 @@ n=$(count '/Dockerfile[^/]*$|\.dockerfile$'); [ "$n" -gt 0 ] && say "Dockerfiles
 n=$(count '/\.github/workflows/[^/]+\.ya?ml$|/\.gitlab-ci\.yml$|/Jenkinsfile$|azure-pipelines\.ya?ml$')
 [ "$n" -gt 0 ] && say "CI pipeline files: $n"
 
+# Dependency lockfiles and SBOMs (vulnerability scanning: trivy).
+n=$(count '/(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|requirements[^/]*\.txt|poetry\.lock|Pipfile\.lock|uv\.lock|go\.mod|Cargo\.lock|pom\.xml|gradle\.lockfile|Gemfile\.lock|composer\.lock|packages\.lock\.json)$')
+[ "$n" -gt 0 ] && say "dependency lockfiles/manifests: $n"
+sb=0
+for f in $(pick '\.json$' | head -n 500); do
+  grep -qE '"bomFormat"[[:space:]]*:[[:space:]]*"CycloneDX"|"spdxVersion"' "$f" 2>/dev/null && sb=$((sb + 1))
+done
+[ "$sb" -gt 0 ] && say "SBOMs (CycloneDX/SPDX JSON): $sb"
+
+# Kyverno policies (CEL vs legacy) and CLI tests.
+kc=0; kl=0; kt=0
+for f in $(pick '\.ya?ml$' | head -n 2000); do
+  grep -qE '^apiVersion:[[:space:]]*policies\.kyverno\.io/' "$f" 2>/dev/null && kc=$((kc + 1))
+  grep -qE '^apiVersion:[[:space:]]*kyverno\.io/v[12]' "$f" 2>/dev/null && kl=$((kl + 1))
+  grep -qE '^apiVersion:[[:space:]]*cli\.kyverno\.io/' "$f" 2>/dev/null && kt=$((kt + 1))
+done
+[ "$kc" -gt 0 ] && say "Kyverno CEL policy files (policies.kyverno.io): $kc"
+[ "$kl" -gt 0 ] && say "Kyverno legacy policy files (kyverno.io ClusterPolicy/Policy/PolicyException): $kl (Kyverno CLI 1.20 refuses these; needs 1.19)"
+[ "$kt" -gt 0 ] && say "Kyverno CLI test files: $kt"
+
 # Rego and policy-tool config.
 n=$(count '\.rego$')
 if [ "$n" -gt 0 ]; then
@@ -101,7 +121,7 @@ if [ "$n" -gt 0 ]; then
   done
   [ "$v0" -gt 0 ] && say "note: $v0 Rego file(s) look like v0 syntax (rule[x] { ... })"
 fi
-for f in $(pick '/(conftest\.(toml|ya?ml|json)|\.manifest|lula-config\.ya?ml|c2p-config\.ya?ml|\.checkov\.ya?ml|mutelist[^/]*\.ya?ml|\.trivyignore)$'); do
+for f in $(pick '/(conftest\.(toml|ya?ml|json)|\.manifest|lula-config\.ya?ml|c2p-config\.ya?ml|\.checkov\.ya?ml|mutelist[^/]*\.ya?ml|\.trivyignore(\.ya?ml)?|trivy\.ya?ml)$'); do
   say "config: $f"
 done
 c2pd="$(has_dir c2p-plugins)"; [ -n "$c2pd" ] && say "c2p plugin dir: $c2pd"

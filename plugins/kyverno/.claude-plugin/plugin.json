@@ -1,0 +1,13 @@
+{
+  "name": "kyverno",
+  "description": "Teaches the agent to use the Kyverno CLI offline for policy-as-code compliance: write CEL ValidatingPolicies for Kubernetes manifests and JSON payloads such as Terraform plans, test them with kyverno test, gate CI on kyverno apply with exit codes that can't pass on nothing, record exceptions with compensating controls, produce policy reports as evidence, hand results to c2pcli for OSCAL, and run or migrate legacy ClusterPolicies with a pinned 1.19 CLI. Written against Kyverno CLI 1.20.0 and 1.19.2.",
+  "version": "0.1.0",
+  "author": {
+    "name": "richardlzluo",
+    "url": "https://github.com/richardlzluo"
+  },
+  "homepage": "https://github.com/richardlzluo/grc-engineering-tools/tree/main/plugins/kyverno",
+  "repository": "https://github.com/richardlzluo/grc-engineering-tools",
+  "license": "MIT",
+  "keywords": ["kyverno", "kubernetes", "cel", "policy-as-code", "admission", "compliance", "grc"]
+}

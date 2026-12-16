@@ -15,8 +15,10 @@ A Claude Code plugin marketplace that teaches the coding agent to use GRC engine
 | `lula` | [Lula 1](https://github.com/defenseunicorns-labs/lula1) | Prove controls with automated evidence (Kubernetes, APIs, config files); OSCAL assessment results and CI threshold gates |
 | `checkov` | [Checkov](https://www.checkov.io/) | Infrastructure-as-code and secrets scanning; CI gates, SARIF/JSON evidence, custom policies mapped to controls |
 | `prowler` | [Prowler](https://prowler.com/) | Cloud posture checks with compliance-framework mappings |
+| `trivy` | [Trivy](https://trivy.dev/) | Vulnerabilities, SBOMs and IaC misconfigurations; CIS/NSA/PSS and custom control-mapped compliance reports |
+| `kyverno` | [Kyverno CLI](https://kyverno.io/docs/subprojects/kyverno-cli/) | Kubernetes policies (CEL) and Terraform-plan JSON checks offline; tests, CI gates, exceptions with compensating controls, reports to OSCAL via c2pcli |
 
-Status: all nine plugins are available: `grc-router` and the eight tool plugins.
+Status: all eleven plugins are available: `grc-router` and the ten tool plugins.
 
 ## Install
 
@@ -43,7 +45,7 @@ The agent picks a tool on its own from the task you describe. To choose one your
 
 ## Tutorials
 
-Each tutorial gives a prompt to paste into Claude Code and the commands the agent should run in response. They mirror runs used to test the plugins. Exact output depends on your tool versions. The skills were written against trestle 5.2.1, c2pcli 2.0.0-rc.1, OPA 1.21.4, conftest 0.71.1, oscal-cli 3.2.0, Lula v0.16.0, Checkov 3.4.14 and Prowler 5.54.0. `<skill-dir>` is the folder of the skill that ran the command.
+Each tutorial gives a prompt to paste into Claude Code and the commands the agent should run in response. They mirror runs used to test the plugins. Exact output depends on your tool versions. The skills were written against trestle 5.2.1, c2pcli 2.0.0-rc.1, OPA 1.21.4, conftest 0.71.1, oscal-cli 3.2.0, Lula v0.16.0, Checkov 3.4.14, Prowler 5.54.0, Trivy 0.77.0 and Kyverno CLI 1.20.0. `<skill-dir>` is the folder of the skill that ran the command.
 
 ### 1. Start an OSCAL workspace with NIST SP 800-53 (trestle)
 
