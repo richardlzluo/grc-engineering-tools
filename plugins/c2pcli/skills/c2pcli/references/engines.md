@@ -49,7 +49,11 @@ for r in policies.kyverno.io clusterpolicies.kyverno.io policyreports.wgpolicyk8
 done
 ```
 
-Note: the `kyverno.io/v1` ClusterPolicy kind is deprecated upstream in Kyverno 1.19 and removed in 1.20. The c2p-go 2.0.0-rc.1 Kyverno plugin reads it from the files above, so check the cluster's Kyverno version before relying on this flow.
+Note: the `kyverno.io/v1` ClusterPolicy kind is deprecated upstream in Kyverno 1.19 and removed in 1.20. Tested with Kyverno CLI 1.20.0 and 1.19.2:
+- `oscal2policy` only copies the policy folder, so it can hold `policies.kyverno.io/v1` `ValidatingPolicy` files for a 1.20 cluster.
+- `result2oscal` matches results by policy name, so CEL policies work. A 1.20 ValidatingPolicy's results became OSCAL findings like a ClusterPolicy's.
+- `result2oscal` reads results **only** from `policyreports.wgpolicyk8s.io.yaml`. The `clusterpolicyreports` file must parse, but its results are never used.
+- Every report resource needs a `uid`, or the assessment results fail OSCAL schema validation (exit 1).
 
 ## OCM (`ocm`, Open Cluster Management policy framework)
 

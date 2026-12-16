@@ -25,6 +25,7 @@ Read this before passing one tool's output to another, or putting several tools 
 | lula v0.16.0 | bundled OPA 0.70 | **Rego v0**. v1 keywords (`if`, `contains`, `in`) need `import rego.v1`, and the `rego` block needs at least one blank line |
 | checkov | no Rego | custom checks in YAML or Python |
 | prowler | no Rego | custom checks in Python |
+| kyverno 1.20.0 / 1.19.2 | no Rego | CEL (`policies.kyverno.io/v1`); 1.20 refuses legacy `kyverno.io` ClusterPolicy (pattern/JMESPath), which needs the 1.19 CLI |
 | trivy 0.77.0 | bundled OPA 1.22.4 | Rego v1 works (`import rego.v1` is harmless); custom checks need `# METADATA` with `custom.id`, a non-`builtin` package and `--check-namespaces`, and read Trivy's own input shapes (`cloud`, `terraform-raw`, `kubernetes`, `dockerfile`) |
 
 A policy written for opa or conftest can move into a Lula validation only with `import rego.v1` added, and its input shape changes to what `lula dev get-resources` shows. conftest and opa also see different input for the same file: conftest parses HCL into lists (`input.resource.aws_s3_bucket.<name>[0]`), while plan JSON from `terraform show -json` has another shape. Run `conftest parse` or look at the evidence JSON before reusing rules. To migrate v0 policies, use `opa fmt --v0-v1 -w`.
@@ -44,6 +45,8 @@ Each tool means something different by "non-zero". Treat setup errors as failed 
 | conftest `test` | 1 (2 for failures with `--fail-on-warn`) | **also 1** | wrong `-n` gives `0 tests`, exit 0 |
 | checkov | 1 | 2: crash or bad args | missing dir, unparseable HCL, case-wrong `--check`, `--hard-fail-on HIGH` without API key: all exit 0 |
 | prowler | **3** | 1: credentials/setup, 2: args | framework from another provider runs nothing, exit 0 |
+| kyverno `apply` | 1 (any fail/error; also `Audit`/`Warn` policies) | **also 1** (missing resource file, CEL compile error, legacy kind on 1.20) | a missing, `.`-named or stray-object policy path loads 0 policies, exit 0; no resource matched, exit 0 (use `--warn-no-pass --warn-exit-code 3`) |
+| kyverno `test` | 1 | 1 | no test file, exit 0 without `--require-tests`; a misspelled resource name applies the expectation to all resources |
 | trivy | **0 unless `--exit-code N`** (use 2+); with `--compliance` it still counts unmapped findings, so gate on `SummaryControls[].TotalFail` | 1: missing path, bad flag, unknown spec, unsupported check ID | empty `Results`, a `trivy.yaml` in the CWD filtering severities, compliance check IDs with the old `AVD-` prefix (control shows PASS), custom checks without `--check-namespaces` |
 
 Shell pattern for prowler: `rc=$?; [ $rc -eq 0 ] || [ $rc -eq 3 ]` means it ran. For the others, keep each tool's JSON output and check that it covered what you expected (runner and resource counts, test counts, the check IDs you asked for).
@@ -55,6 +58,9 @@ trestle: `init`, import catalog and profile, `href` fix, `author ssp-generate` �
 
 **Controls enforced on Kubernetes, results back as OSCAL**: trestle → c2pcli → (cluster) → c2pcli → oscal-cli.
 trestle `task csv-to-oscal-cd` builds the component definition. Its `Rule_Id`/`Check_Id` props must be in the trestle namespace for c2p to see them. Then `c2pcli oscal2policy`; the user deploys the policies (c2pcli never touches the cluster); export the PolicyReports; then `c2pcli result2oscal` → `oscal2posture`. Assessment plans from `c2pcli tools cd2ap` carry `import-ssp.href: REPLACE_ME`, so oscal-cli constraint validation of that chain fails until a real SSP is linked.
+
+**Kyverno policies checked offline, results as OSCAL (no cluster)**: kyverno → c2pcli (tested).
+Write `ValidatingPolicy`s named after the `Check_Id`s, test them with `kyverno test`, then `kyverno apply policies/ --resource manifests/ -p --output-format json`. c2pcli's `result2oscal` reads results only from `policyreports.wgpolicyk8s.io.yaml` and needs a `uid` on every resource, which the CLI report lacks. The kyverno skill's `evidence-and-ci.md` has the conversion. Say that the result covers manifests, not a cluster.
 
 **Per-control evidence with a CI threshold**: lula (+ oscal-cli).
 Catalog from oscal-content v1.4.0 → `lula generate component` (into a new file) → write validations and link them with `rel: lula` → `lula validate -t <target> -o assessment-results.yaml` → `lula evaluate -t <target>`. Commit the results file if the threshold must persist. Lula's generators don't validate: check generated profiles with oscal-cli (or trestle, which then means converting the version as in section 1).

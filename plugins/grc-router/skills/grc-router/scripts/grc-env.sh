@@ -25,7 +25,7 @@ echo "directory: $PWD"
 
 # --- Tools on PATH --------------------------------------------------------
 echo "tools on PATH:"
-for t in trestle oscal-cli c2pcli lula opa conftest checkov prowler trivy; do
+for t in trestle oscal-cli c2pcli lula opa conftest checkov prowler trivy kyverno kyverno-1.19; do
   p="$(command -v "$t" 2>/dev/null || true)"
   printf '  %-10s %s\n' "$t" "${p:-not found}"
 done
@@ -98,6 +98,17 @@ for f in $(pick '\.json$' | head -n 500); do
   grep -qE '"bomFormat"[[:space:]]*:[[:space:]]*"CycloneDX"|"spdxVersion"' "$f" 2>/dev/null && sb=$((sb + 1))
 done
 [ "$sb" -gt 0 ] && say "SBOMs (CycloneDX/SPDX JSON): $sb"
+
+# Kyverno policies (CEL vs legacy) and CLI tests.
+kc=0; kl=0; kt=0
+for f in $(pick '\.ya?ml$' | head -n 2000); do
+  grep -qE '^apiVersion:[[:space:]]*policies\.kyverno\.io/' "$f" 2>/dev/null && kc=$((kc + 1))
+  grep -qE '^apiVersion:[[:space:]]*kyverno\.io/v[12]' "$f" 2>/dev/null && kl=$((kl + 1))
+  grep -qE '^apiVersion:[[:space:]]*cli\.kyverno\.io/' "$f" 2>/dev/null && kt=$((kt + 1))
+done
+[ "$kc" -gt 0 ] && say "Kyverno CEL policy files (policies.kyverno.io): $kc"
+[ "$kl" -gt 0 ] && say "Kyverno legacy policy files (kyverno.io ClusterPolicy/Policy/PolicyException): $kl (Kyverno CLI 1.20 refuses these; needs 1.19)"
+[ "$kt" -gt 0 ] && say "Kyverno CLI test files: $kt"
 
 # Rego and policy-tool config.
 n=$(count '\.rego$')
