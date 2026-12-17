@@ -17,8 +17,9 @@ A Claude Code plugin marketplace that teaches the coding agent to use GRC engine
 | `prowler` | [Prowler](https://prowler.com/) | Cloud posture checks with compliance-framework mappings |
 | `trivy` | [Trivy](https://trivy.dev/) | Vulnerabilities, SBOMs and IaC misconfigurations; CIS/NSA/PSS and custom control-mapped compliance reports |
 | `kyverno` | [Kyverno CLI](https://kyverno.io/docs/subprojects/kyverno-cli/) | Kubernetes policies (CEL) and Terraform-plan JSON checks offline; tests, CI gates, exceptions with compensating controls, reports to OSCAL via c2pcli |
+| `lynis` | [Lynis](https://cisofy.com/lynis/) | Hardening audits of Linux/macOS/Unix hosts; read-only profiles, exit-code and hardening-index gates, report summaries as host evidence |
 
-Status: all eleven plugins are available: `grc-router` and the ten tool plugins.
+Status: all twelve plugins are available: `grc-router` and the eleven tool plugins.
 
 ## Install
 
@@ -45,7 +46,7 @@ The agent picks a tool on its own from the task you describe. To choose one your
 
 ## Tutorials
 
-Each tutorial gives a prompt to paste into Claude Code and the commands the agent should run in response. They mirror runs used to test the plugins. Exact output depends on your tool versions. The skills were written against trestle 5.2.1, c2pcli 2.0.0-rc.1, OPA 1.21.4, conftest 0.71.1, oscal-cli 3.2.0, Lula v0.16.0, Checkov 3.4.14, Prowler 5.54.0, Trivy 0.77.0 and Kyverno CLI 1.20.0. `<skill-dir>` is the folder of the skill that ran the command.
+Each tutorial gives a prompt to paste into Claude Code and the commands the agent should run in response. They mirror runs used to test the plugins. Exact output depends on your tool versions. The skills were written against trestle 5.2.1, c2pcli 2.0.0-rc.1, OPA 1.21.4, conftest 0.71.1, oscal-cli 3.2.0, Lula v0.16.0, Checkov 3.4.14, Prowler 5.54.0, Trivy 0.77.0, Kyverno CLI 1.20.0 and Lynis 3.1.7. `<skill-dir>` is the folder of the skill that ran the command.
 
 ### 1. Start an OSCAL workspace with NIST SP 800-53 (trestle)
 
@@ -384,7 +385,30 @@ Check:
 - Against the sample manifests, the gate fails on the `node-agent` DaemonSet until it carries the SEC-311 annotation, and the web Deployment passes.
 - With a legacy `ClusterPolicy` in `policies/`, the agent uses `kyverno-1.19` instead (1.20 exits 1 on it) and warns that a 1.20 cluster wouldn't enforce that policy.
 
-### 15. Pick the tool yourself
+### 15. Audit a host's OS hardening and keep the evidence (lynis)
+
+**You need:** the `lynis` plugin and `lynis` on `PATH`. Lynis audits the machine it runs on, so run Claude Code on the host to audit.
+
+> Check how well this machine is hardened at the OS level, without sudo. Our auditor wants the raw evidence plus a short summary, so put everything under out/ and tell me what the main gaps are and what wasn't checked.
+
+What the agent does:
+
+```bash
+bash <skill-dir>/scripts/lynis-env.sh .            # install type, where profiles load from, files a run would overwrite
+# writes out/audit.prf: refresh-repositories=no, skip-upgrade-test=yes (read-only, offline)
+lynis audit system --no-colors --profile out/audit.prf \
+  --log-file out/lynis.log --report-file out/lynis-report.dat > out/lynis-screen.txt 2>&1
+bash <skill-dir>/scripts/lynis-report.sh out/lynis-report.dat out/lynis.log   # warnings, suggestions, skip reasons
+```
+
+Check:
+- The log and report go under `out/`, never `~/lynis.log` or `~/lynis-report.dat`. Lookups like `lynis show …` get `--log-file /dev/null --report-file /dev/null` **before** `show`, because a normal user's `lynis show` otherwise rewrites `~/lynis-report.dat`.
+- The summary gives the hardening index with the conditions it's comparable under: same Lynis version, profile, privilege and full scope. On the test Mac it was 63 from 166 tests, with 0 warnings and 15 suggestions.
+- It lists what didn't run: 5 root-only tests, 128 for other operating systems, and about 175 for software that isn't installed. It also lists the platform controls Lynis doesn't cover at all (on macOS: SIP, Gatekeeper, XProtect, MDM enrolment).
+- On macOS, Linux-oriented suggestions (Apache modules, symlinked `/tmp`, `/etc/hosts` FQDN) are marked as false positives, not reported as gaps.
+- No framework mapping is invented. Open-source Lynis has none, so the agent asks for a test-ID → control mapping first.
+
+### 16. Pick the tool yourself
 
 Typing the skill command makes sure the right tool is used:
 

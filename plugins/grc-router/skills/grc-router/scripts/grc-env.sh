@@ -25,7 +25,7 @@ echo "directory: $PWD"
 
 # --- Tools on PATH --------------------------------------------------------
 echo "tools on PATH:"
-for t in trestle oscal-cli c2pcli lula opa conftest checkov prowler trivy kyverno kyverno-1.19; do
+for t in trestle oscal-cli c2pcli lula opa conftest checkov prowler trivy kyverno kyverno-1.19 lynis; do
   p="$(command -v "$t" 2>/dev/null || true)"
   printf '  %-10s %s\n' "$t" "${p:-not found}"
 done

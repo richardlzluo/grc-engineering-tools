@@ -1,6 +1,6 @@
 {
   "name": "grc-router",
-  "description": "Helps the agent choose between the GRC engineering CLIs in this marketplace (trestle, oscal-cli, c2pcli, Lula, OPA, conftest, Checkov, Prowler) and hand off to the right tool's skill. Includes a read-only probe of the project, close-call rules, and the handoffs between tools: OSCAL version compatibility, Rego dialects and exit codes for a combined CI gate. Written against the tool versions of the eight tool plugins.",
+  "description": "Helps the agent choose between the GRC engineering CLIs in this marketplace (trestle, oscal-cli, c2pcli, Lula, OPA, conftest, Checkov, Prowler, Trivy, Kyverno, Lynis) and hand off to the right tool's skill. Includes a read-only probe of the project, close-call rules, and the handoffs between tools: OSCAL version compatibility, Rego dialects and exit codes for a combined CI gate. Written against the tool versions of the eleven tool plugins.",
   "version": "0.1.0",
   "author": {
     "name": "richardlzluo",
