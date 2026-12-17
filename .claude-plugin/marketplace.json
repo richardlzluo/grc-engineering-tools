@@ -6,7 +6,7 @@
     "url": "https://github.com/richardlzluo"
   },
   "metadata": {
-    "description": "Claude Code plugins that teach the agent to use GRC engineering CLIs correctly: compliance-trestle, c2p, OPA, conftest, oscal-cli, Lula, Checkov, Prowler, Trivy and Kyverno.",
+    "description": "Claude Code plugins that teach the agent to use GRC engineering CLIs correctly: compliance-trestle, c2p, OPA, conftest, oscal-cli, Lula, Checkov, Prowler, Trivy, Kyverno and Lynis.",
     "version": "0.1.0",
     "pluginRoot": "./plugins"
   },
@@ -14,7 +14,7 @@
     {
       "name": "grc-router",
       "source": "./plugins/grc-router",
-      "description": "Picks the right GRC CLI for a task (trestle, oscal-cli, c2pcli, Lula, OPA, conftest, Checkov, Prowler, Trivy, Kyverno) and hands off to its skill; covers OSCAL version handoffs, Rego dialects and exit codes when chaining tools.",
+      "description": "Picks the right GRC CLI for a task (trestle, oscal-cli, c2pcli, Lula, OPA, conftest, Checkov, Prowler, Trivy, Kyverno, Lynis) and hands off to its skill; covers OSCAL version handoffs, Rego dialects and exit codes when chaining tools.",
       "category": "compliance",
       "keywords": ["grc", "router", "oscal", "policy-as-code"]
     },
@@ -87,6 +87,13 @@
       "description": "Kyverno CLI offline: CEL ValidatingPolicies for Kubernetes manifests and Terraform-plan JSON, kyverno test suites, CI gates that can't pass on zero policies, exceptions with compensating controls, policy reports as evidence and via c2pcli as OSCAL, legacy ClusterPolicy on a pinned 1.19 CLI and migration to CEL. Tested with Kyverno CLI 1.20.0 and 1.19.2.",
       "category": "compliance",
       "keywords": ["kyverno", "kubernetes", "cel", "policy-as-code", "compliance"]
+    },
+    {
+      "name": "lynis",
+      "source": "./plugins/lynis",
+      "description": "Lynis: host hardening audits of Linux/macOS/Unix machines, privileged or non-privileged, read-only profiles, scoped runs, exit-code and hardening-index gates, lynis-report.dat summaries as audit evidence, test IDs mapped to controls only via a user-supplied mapping. Tested with Lynis 3.1.7.",
+      "category": "compliance",
+      "keywords": ["lynis", "hardening", "host-audit", "linux", "compliance"]
     }
   ]
 }

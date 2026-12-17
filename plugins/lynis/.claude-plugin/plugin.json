@@ -1,0 +1,13 @@
+{
+  "name": "lynis",
+  "description": "Teaches the agent to use Lynis for host hardening audits: run `lynis audit system` privileged or non-privileged with explicit log and report paths and a read-only profile; scope runs by test, group or category; gate CI or cron with correct exit codes (78 only with error-on-warnings) or with the report's hardening index and test IDs; summarise lynis-report.dat (warnings, suggestions, skip reasons) as audit evidence; and map Lynis test IDs to framework controls only through a user-supplied mapping. Written against Lynis 3.1.7.",
+  "version": "0.1.0",
+  "author": {
+    "name": "richardlzluo",
+    "url": "https://github.com/richardlzluo"
+  },
+  "homepage": "https://github.com/richardlzluo/grc-engineering-tools/tree/main/plugins/lynis",
+  "repository": "https://github.com/richardlzluo/grc-engineering-tools",
+  "license": "MIT",
+  "keywords": ["lynis", "hardening", "host-audit", "linux", "macos", "compliance", "grc"]
+}
